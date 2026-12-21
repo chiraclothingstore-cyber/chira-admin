@@ -1,0 +1,1055 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CHIRA — Admin Studio</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms"></script>
+  <script src="/js/tailwind-config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Instrument+Serif:ital@0;1&family=Source+Code+Pro:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body class="bg-light-surface-container-low text-light-on-background antialiased min-h-screen flex flex-col">
+
+  <!-- Top Bar -->
+  <header class="sticky top-0 z-30 bg-white border-b border-light-outline-variant">
+    <div class="max-w-7xl mx-auto px-5 md:px-8 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <a href="/index.html" class="flex items-center gap-2 shrink-0">
+          <img src="/assets/chira-logo.png" alt="CHIRA" class="h-10 w-auto chira-logo-img">
+          <span class="text-xs tracking-[0.26em] uppercase font-semibold hidden sm:inline">CHIRA</span>
+        </a>
+        <span class="text-light-outline-variant">/</span>
+        <span class="font-mono text-xs uppercase tracking-wider text-light-secondary truncate">Admin Studio</span>
+      </div>
+
+      <div class="flex items-center gap-3 md:gap-5">
+        <a href="/index.html" data-store-link target="_blank" rel="noopener noreferrer"
+          class="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-light-on-surface-variant hover:text-black transition-colors">
+          View Store
+          <span class="material-symbols-outlined text-[15px]">open_in_new</span>
+        </a>
+        <button id="refresh-btn" type="button" class="hidden text-xs font-medium underline underline-offset-4 hover:opacity-70">Refresh</button>
+        <button id="logout-btn" type="button" class="hidden text-xs font-medium text-light-secondary hover:text-black">Sign out</button>
+      </div>
+    </div>
+
+    <!-- Admin Tabs (visible after sign-in) -->
+    <nav id="admin-tabs" aria-label="Admin sections" class="hidden border-t border-light-outline-variant/60 bg-white">
+      <div class="max-w-7xl mx-auto px-5 md:px-8 flex items-center gap-1 overflow-x-auto">
+        <button type="button" data-tab="orders" class="admin-tab px-4 py-3 text-sm font-medium border-b-2 border-black text-black whitespace-nowrap inline-flex items-center gap-2">
+          <span class="material-symbols-outlined text-[17px]">receipt_long</span> Orders
+        </button>
+        <button type="button" data-tab="products" class="admin-tab px-4 py-3 text-sm font-medium border-b-2 border-transparent text-light-secondary hover:text-black whitespace-nowrap inline-flex items-center gap-2">
+          <span class="material-symbols-outlined text-[17px]">checkroom</span> T-Shirts
+        </button>
+        <button type="button" data-tab="categories" class="admin-tab px-4 py-3 text-sm font-medium border-b-2 border-transparent text-light-secondary hover:text-black whitespace-nowrap inline-flex items-center gap-2">
+          <span class="material-symbols-outlined text-[17px]">category</span> Categories
+        </button>
+        <button type="button" data-tab="site" class="admin-tab px-4 py-3 text-sm font-medium border-b-2 border-transparent text-light-secondary hover:text-black whitespace-nowrap inline-flex items-center gap-2">
+          <span class="material-symbols-outlined text-[17px]">image</span> Site Images &amp; Contact
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-5 md:px-8 py-8 md:py-10">
+
+    <!-- Login Panel -->
+    <section id="login-panel" class="max-w-md mx-auto bg-white border border-light-outline-variant rounded-lg p-8 mt-8">
+      <span class="font-mono text-xs uppercase tracking-[0.2em] text-light-secondary">Owner Access</span>
+      <h1 class="font-headline text-3xl text-light-on-surface mt-1">CHIRA Admin Studio</h1>
+      <p class="text-sm text-light-on-surface-variant mt-2 mb-6">Enter the admin password configured in <code>server/.env</code> (<code>ADMIN_PASSWORD</code>) to manage orders, t-shirts, categories, and website images.</p>
+
+      <div id="login-error" class="hidden bg-light-error-container text-light-on-error-container text-xs px-3.5 py-2.5 rounded-sm mb-4"></div>
+
+      <form id="login-form" class="flex flex-col gap-4">
+        <input id="admin-password" type="password" required placeholder="Admin password"
+          class="rounded-sm border-light-outline-variant text-sm px-3.5 py-2.5 focus:border-black focus:ring-black">
+        <button type="submit" class="w-full bg-black text-white py-3 rounded-full text-sm font-medium hover:bg-light-primary-container transition-colors">
+          Open Admin Studio
+        </button>
+      </form>
+    </section>
+
+    <!-- Studio Container -->
+    <div id="studio-panel" class="hidden">
+
+      <!-- ============ TAB 1: ORDERS (MVP) ============ -->
+      <section data-panel="orders" class="flex flex-col gap-6">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <span id="db-mode-badge" class="font-mono text-xs uppercase tracking-[0.2em] text-light-secondary">Firebase Firestore (chira-clothing)</span>
+            <h1 class="font-headline text-4xl text-light-on-surface mt-1">Paid Orders &amp; Dispatch</h1>
+          </div>
+          <p class="text-xs text-light-on-surface-variant max-w-sm">
+            Book the courier manually (e.g., Shiprocket), enter the tracking ID, and click <strong>Ship &amp; Email</strong>. Refunds are handled in the Razorpay Dashboard.
+          </p>
+        </div>
+        <div id="orders-list" class="flex flex-col gap-4"></div>
+      </section>
+
+      <!-- ============ TAB 2: T-SHIRTS / PRODUCTS ============ -->
+      <section data-panel="products" class="hidden flex-col gap-6">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <span class="font-mono text-xs uppercase tracking-[0.2em] text-light-secondary">Catalog · Firestore</span>
+            <h1 class="font-headline text-4xl text-light-on-surface mt-1">Available T-Shirts</h1>
+          </div>
+          <button type="button" id="new-product-btn"
+            class="inline-flex items-center justify-center gap-2 bg-black text-white px-6 py-3 rounded-full text-sm font-medium hover:bg-light-primary-container transition-colors shrink-0">
+            <span class="material-symbols-outlined text-[18px]">add</span>
+            Add T-Shirt
+          </button>
+        </div>
+
+        <div id="products-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+      </section>
+
+      <!-- ============ TAB 3: CATEGORIES ============ -->
+      <section data-panel="categories" class="hidden flex-col gap-6">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <span class="font-mono text-xs uppercase tracking-[0.2em] text-light-secondary">Storefront Navigation</span>
+            <h1 class="font-headline text-4xl text-light-on-surface mt-1">Categories</h1>
+          </div>
+          <p class="text-xs text-light-on-surface-variant max-w-sm">
+            Add, rename, reorder, or hide categories. Active categories appear cleanly above the t-shirt grid on the homepage.
+          </p>
+        </div>
+
+        <!-- Add/Edit Category Form -->
+        <form id="category-form" class="bg-white border border-light-outline-variant rounded-lg p-6 grid grid-cols-1 sm:grid-cols-12 gap-4 items-end">
+          <input type="hidden" name="id" id="cat-id">
+          <label class="sm:col-span-4 flex flex-col gap-1.5">
+            <span class="text-xs font-medium uppercase tracking-wider text-light-on-surface-variant">Category Name *</span>
+            <input name="name" id="cat-name" type="text" required placeholder="e.g. Oversized"
+              class="rounded-sm border-light-outline-variant text-sm px-3.5 py-2.5 focus:border-black focus:ring-black">
+          </label>
+          <label class="sm:col-span-3 flex flex-col gap-1.5">
+            <span class="text-xs font-medium uppercase tracking-wider text-light-on-surface-variant">Short Tag / Subtitle</span>
+            <input name="subtitle" id="cat-subtitle" type="text" placeholder="e.g. 240 GSM"
+              class="rounded-sm border-light-outline-variant text-sm px-3.5 py-2.5 focus:border-black focus:ring-black">
+          </label>
+          <label class="sm:col-span-2 flex flex-col gap-1.5">
+            <span class="text-xs font-medium uppercase tracking-wider text-light-on-surface-variant">Order</span>
+            <input name="sortOrder" id="cat-order" type="number" min="1" value="1"
+              class="rounded-sm border-light-outline-variant font-mono text-sm px-3.5 py-2.5 focus:border-black focus:ring-black">
+          </label>
+          <div class="sm:col-span-3 flex items-center gap-2">
+            <button type="submit" id="cat-submit-btn" class="flex-1 bg-black text-white px-5 py-2.5 rounded-full text-sm font-medium hover:bg-light-primary-container transition-colors">
+              Save Category
+            </button>
+            <button type="button" id="cat-cancel-btn" class="hidden px-4 py-2.5 rounded-full border border-light-outline-variant text-xs font-medium hover:border-black">
+              Cancel
+            </button>
+          </div>
+        </form>
+
+        <div id="categories-list" class="bg-white border border-light-outline-variant rounded-lg divide-y divide-light-outline-variant/70"></div>
+      </section>
+
+      <!-- ============ TAB 4: SITE IMAGES & CONTACT ============ -->
+      <section data-panel="site" class="hidden flex-col gap-6">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <span class="font-mono text-xs uppercase tracking-[0.2em] text-light-secondary">Firebase Storage · Live Sync</span>
+            <h1 class="font-headline text-4xl text-light-on-surface mt-1">Site Images &amp; Contact</h1>
+          </div>
+          <button type="button" id="save-site-btn-top"
+            class="inline-flex items-center justify-center gap-2 bg-black text-white px-7 py-3 rounded-full text-sm font-medium hover:bg-light-primary-container transition-colors shrink-0">
+            Save All Changes
+          </button>
+        </div>
+
+        <form id="site-form" class="flex flex-col gap-6">
+          <!-- Key Visual Slots -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <!-- Hero Main -->
+            <div class="bg-white border border-light-outline-variant rounded-lg p-5 flex flex-col gap-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h2 class="text-sm font-semibold">Hero Main Photo (Left Portrait)</h2>
+                  <p class="text-xs text-light-on-surface-variant">Recommended: 3:4 portrait, crisp studio light</p>
+                </div>
+                <label class="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-light-outline-variant text-xs font-medium hover:border-black transition-colors">
+                  <span class="material-symbols-outlined text-[15px]">upload</span> Upload
+                  <input type="file" accept="image/*" class="hidden" data-site-upload="heroPrimaryImage">
+                </label>
+              </div>
+              <div class="aspect-[4/3] bg-light-surface-container-low rounded-DEFAULT overflow-hidden">
+                <img id="preview-heroPrimaryImage" src="" alt="Hero primary preview" class="w-full h-full object-cover object-top">
+              </div>
+              <input name="heroPrimaryImage" id="input-heroPrimaryImage" type="text" placeholder="Image URL"
+                class="rounded-sm border-light-outline-variant font-mono text-xs px-3 py-2 focus:border-black focus:ring-black">
+            </div>
+
+            <!-- Hero Secondary -->
+            <div class="bg-white border border-light-outline-variant rounded-lg p-5 flex flex-col gap-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h2 class="text-sm font-semibold">Hero Secondary Photo (Right Duo)</h2>
+                  <p class="text-xs text-light-on-surface-variant">Recommended: 4:3 or 16:10 landscape</p>
+                </div>
+                <label class="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-light-outline-variant text-xs font-medium hover:border-black transition-colors">
+                  <span class="material-symbols-outlined text-[15px]">upload</span> Upload
+                  <input type="file" accept="image/*" class="hidden" data-site-upload="heroSecondaryImage">
+                </label>
+              </div>
+              <div class="aspect-[4/3] bg-light-surface-container-low rounded-DEFAULT overflow-hidden">
+                <img id="preview-heroSecondaryImage" src="" alt="Hero secondary preview" class="w-full h-full object-cover object-top">
+              </div>
+              <input name="heroSecondaryImage" id="input-heroSecondaryImage" type="text" placeholder="Image URL"
+                class="rounded-sm border-light-outline-variant font-mono text-xs px-3 py-2 focus:border-black focus:ring-black">
+            </div>
+
+            <!-- Craft / Fabric Photo -->
+            <div class="bg-white border border-light-outline-variant rounded-lg p-5 flex flex-col gap-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h2 class="text-sm font-semibold">Craft / Fabric Detail Photo</h2>
+                  <p class="text-xs text-light-on-surface-variant">Shown in section 03 (Construction)</p>
+                </div>
+                <label class="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-light-outline-variant text-xs font-medium hover:border-black transition-colors">
+                  <span class="material-symbols-outlined text-[15px]">upload</span> Upload
+                  <input type="file" accept="image/*" class="hidden" data-site-upload="craftImage">
+                </label>
+              </div>
+              <div class="aspect-[4/3] bg-light-surface-container-low rounded-DEFAULT overflow-hidden">
+                <img id="preview-craftImage" src="" alt="Craft preview" class="w-full h-full object-cover">
+              </div>
+              <input name="craftImage" id="input-craftImage" type="text" placeholder="Image URL"
+                class="rounded-sm border-light-outline-variant font-mono text-xs px-3 py-2 focus:border-black focus:ring-black">
+            </div>
+
+            <!-- Custom Brand Orders Photo -->
+            <div class="bg-white border border-light-outline-variant rounded-lg p-5 flex flex-col gap-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h2 class="text-sm font-semibold">Custom Brand Orders Photo</h2>
+                  <p class="text-xs text-light-on-surface-variant">Shown in section 04 (Build Your Own Label)</p>
+                </div>
+                <label class="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-light-outline-variant text-xs font-medium hover:border-black transition-colors">
+                  <span class="material-symbols-outlined text-[15px]">upload</span> Upload
+                  <input type="file" accept="image/*" class="hidden" data-site-upload="customOrdersImage">
+                </label>
+              </div>
+              <div class="aspect-[4/3] bg-light-surface-container-low rounded-DEFAULT overflow-hidden">
+                <img id="preview-customOrdersImage" src="" alt="Custom orders preview" class="w-full h-full object-cover">
+              </div>
+              <input name="customOrdersImage" id="input-customOrdersImage" type="text" placeholder="Image URL"
+                class="rounded-sm border-light-outline-variant font-mono text-xs px-3 py-2 focus:border-black focus:ring-black">
+            </div>
+          </div>
+
+          <!-- Homepage Copy -->
+          <div class="bg-white border border-light-outline-variant rounded-lg p-6 flex flex-col gap-4">
+            <h2 class="text-base font-semibold border-b border-light-outline-variant pb-3">Homepage Copy</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <label class="flex flex-col gap-1.5">
+                <span class="text-xs font-medium uppercase tracking-wider text-light-on-surface-variant">Hero Small Label</span>
+                <input name="heroTag" id="input-heroTag" type="text"
+                  class="rounded-sm border-light-outline-variant text-sm px-3.5 py-2.5 focus:border-black focus:ring-black">
+              </label>
+              <label class="flex flex-col gap-1.5">
+                <span class="text-xs font-medium uppercase tracking-wider text-light-on-surface-variant">Hero Headline (use Enter for line break)</span>
+                <textarea name="heroTitle" id="input-heroTitle" rows="2"
+                  class="rounded-sm border-light-outline-variant text-sm px-3.5 py-2.5 focus:border-black focus:ring-black"></textarea>
+              </label>
+              <label class="flex flex-col gap-1.5 md:col-span-2">
+                <span class="text-xs font-medium uppercase tracking-wider text-light-on-surface-variant">Hero Subtitle</span>
+                <textarea name="heroSubtitle" id="input-heroSubtitle" rows="2"
+                  class="rounded-sm border-light-outline-variant text-sm px-3.5 py-2.5 focus:border-black focus:ring-black"></textarea>
+              </label>
+              <label class="flex flex-col gap-1.5">
+                <span class="text-xs font-medium uppercase tracking-wider text-light-on-surface-variant">Craft Section Headline</span>
+                <input name="craftTitle" id="input-craftTitle" type="text"
+                  class="rounded-sm border-light-outline-variant text-sm px-3.5 py-2.5 focus:border-black focus:ring-black">
+              </label>
+              <label class="flex flex-col gap-1.5">
+                <span class="text-xs font-medium uppercase tracking-wider text-light-on-surface-variant">Custom Orders Headline</span>
+                <input name="customTitle" id="input-customTitle" type="text"
+                  class="rounded-sm border-light-outline-variant text-sm px-3.5 py-2.5 focus:border-black focus:ring-black">
+              </label>
+              <label class="flex flex-col gap-1.5">
+                <span class="text-xs font-medium uppercase tracking-wider text-light-on-surface-variant">Craft Description</span>
+                <textarea name="craftDescription" id="input-craftDescription" rows="2"
+                  class="rounded-sm border-light-outline-variant text-sm px-3.5 py-2.5 focus:border-black focus:ring-black"></textarea>
+              </label>
+              <label class="flex flex-col gap-1.5">
+                <span class="text-xs font-medium uppercase tracking-wider text-light-on-surface-variant">Custom Orders Description</span>
+                <textarea name="customDescription" id="input-customDescription" rows="2"
+                  class="rounded-sm border-light-outline-variant text-sm px-3.5 py-2.5 focus:border-black focus:ring-black"></textarea>
+              </label>
+            </div>
+          </div>
+
+          <!-- Contact & WhatsApp -->
+          <div class="bg-white border border-light-outline-variant rounded-lg p-6 flex flex-col gap-4">
+            <h2 class="text-base font-semibold border-b border-light-outline-variant pb-3">Contact &amp; Custom Order Details</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <label class="flex flex-col gap-1.5">
+                <span class="text-xs font-medium uppercase tracking-wider text-light-on-surface-variant">Studio Email</span>
+                <input name="contactEmail" id="input-contactEmail" type="email"
+                  class="rounded-sm border-light-outline-variant text-sm px-3.5 py-2.5 focus:border-black focus:ring-black">
+              </label>
+              <label class="flex flex-col gap-1.5">
+                <span class="text-xs font-medium uppercase tracking-wider text-light-on-surface-variant">WhatsApp Number (digits w/ 91)</span>
+                <input name="contactWhatsapp" id="input-contactWhatsapp" type="text" placeholder="919876543210"
+                  class="rounded-sm border-light-outline-variant font-mono text-sm px-3.5 py-2.5 focus:border-black focus:ring-black">
+              </label>
+              <label class="flex flex-col gap-1.5">
+                <span class="text-xs font-medium uppercase tracking-wider text-light-on-surface-variant">Phone Display</span>
+                <input name="contactPhone" id="input-contactPhone" type="text" placeholder="+91 98765 43210"
+                  class="rounded-sm border-light-outline-variant text-sm px-3.5 py-2.5 focus:border-black focus:ring-black">
+              </label>
+              <label class="flex flex-col gap-1.5">
+                <span class="text-xs font-medium uppercase tracking-wider text-light-on-surface-variant">Studio Location</span>
+                <input name="contactStudio" id="input-contactStudio" type="text" placeholder="Bengaluru, India"
+                  class="rounded-sm border-light-outline-variant text-sm px-3.5 py-2.5 focus:border-black focus:ring-black">
+              </label>
+              <label class="flex flex-col gap-1.5 sm:col-span-2">
+                <span class="text-xs font-medium uppercase tracking-wider text-light-on-surface-variant">Hours</span>
+                <input name="contactHours" id="input-contactHours" type="text" placeholder="Mon–Sat · 10:00–19:00 IST"
+                  class="rounded-sm border-light-outline-variant font-mono text-sm px-3.5 py-2.5 focus:border-black focus:ring-black">
+              </label>
+            </div>
+          </div>
+
+          <div class="flex justify-end">
+            <button type="submit" class="bg-black text-white px-8 py-3.5 rounded-full text-sm font-medium hover:bg-light-primary-container transition-colors">
+              Save All Site Changes
+            </button>
+          </div>
+        </form>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- Product Add/Edit Modal -->
+  <div id="product-modal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-lg border border-light-outline-variant max-w-2xl w-full max-h-[92vh] overflow-y-auto p-6 md:p-8 flex flex-col gap-5">
+      <div class="flex items-center justify-between border-b border-light-outline-variant pb-4">
+        <h2 id="product-modal-title" class="font-headline text-3xl text-light-on-surface">Add T-Shirt</h2>
+        <button type="button" id="product-modal-close" class="w-9 h-9 rounded-full inline-flex items-center justify-center hover:bg-light-surface-container-low">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <form id="product-form" class="flex flex-col gap-4">
+        <input type="hidden" id="prod-id">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <label class="flex flex-col gap-1.5 sm:col-span-2">
+            <span class="text-xs font-medium uppercase tracking-wider text-light-on-surface-variant">T-Shirt Name *</span>
+            <input id="prod-name" type="text" required placeholder="e.g. Core Heavyweight Tee"
+              class="rounded-sm border-light-outline-variant text-sm px-3.5 py-2.5 focus:border-black focus:ring-black">
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span class="text-xs font-medium uppercase tracking-wider text-light-on-surface-variant">Subtitle / Color</span>
+            <input id="prod-subtitle" type="text" placeholder="e.g. Monochrome Core · Jet Black"
+              class="rounded-sm border-light-outline-variant text-sm px-3.5 py-2.5 focus:border-black focus:ring-black">
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span class="text-xs font-medium uppercase tracking-wider text-light-on-surface-variant">Category</span>
+            <select id="prod-category" class="rounded-sm border-light-outline-variant text-sm px-3.5 py-2.5 focus:border-black focus:ring-black"></select>
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span class="text-xs font-medium uppercase tracking-wider text-light-on-surface-variant">Price (INR ₹) *</span>
+            <input id="prod-price" type="number" min="1" required placeholder="1299"
+              class="rounded-sm border-light-outline-variant font-mono text-sm px-3.5 py-2.5 focus:border-black focus:ring-black">
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span class="text-xs font-medium uppercase tracking-wider text-light-on-surface-variant">SKU</span>
+            <input id="prod-sku" type="text" placeholder="CH-240-BLK"
+              class="rounded-sm border-light-outline-variant font-mono text-sm px-3.5 py-2.5 focus:border-black focus:ring-black">
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span class="text-xs font-medium uppercase tracking-wider text-light-on-surface-variant">GSM</span>
+            <input id="prod-gsm" type="text" placeholder="240 GSM"
+              class="rounded-sm border-light-outline-variant text-sm px-3.5 py-2.5 focus:border-black focus:ring-black">
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span class="text-xs font-medium uppercase tracking-wider text-light-on-surface-variant">Fit</span>
+            <input id="prod-fit" type="text" placeholder="Boxy Relaxed"
+              class="rounded-sm border-light-outline-variant text-sm px-3.5 py-2.5 focus:border-black focus:ring-black">
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span class="text-xs font-medium uppercase tracking-wider text-light-on-surface-variant">Neckline</span>
+            <input id="prod-neckline" type="text" placeholder='1.2" Ribbed Crew'
+              class="rounded-sm border-light-outline-variant text-sm px-3.5 py-2.5 focus:border-black focus:ring-black">
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span class="text-xs font-medium uppercase tracking-wider text-light-on-surface-variant">Care</span>
+            <input id="prod-care" type="text" placeholder="Machine wash cold, hang dry"
+              class="rounded-sm border-light-outline-variant text-sm px-3.5 py-2.5 focus:border-black focus:ring-black">
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span class="text-xs font-medium uppercase tracking-wider text-light-on-surface-variant">Display Order</span>
+            <input id="prod-order" type="number" min="1" value="1"
+              class="rounded-sm border-light-outline-variant font-mono text-sm px-3.5 py-2.5 focus:border-black focus:ring-black">
+          </label>
+          <div class="flex items-center gap-6 pt-5">
+            <label class="inline-flex items-center gap-2 text-sm cursor-pointer">
+              <input id="prod-active" type="checkbox" checked class="rounded border-light-outline-variant text-black focus:ring-black">
+              <span>Available on site</span>
+            </label>
+          </div>
+          <label class="flex flex-col gap-1.5 sm:col-span-2">
+            <span class="text-xs font-medium uppercase tracking-wider text-light-on-surface-variant">Description</span>
+            <textarea id="prod-description" rows="2" class="rounded-sm border-light-outline-variant text-sm px-3.5 py-2.5 focus:border-black focus:ring-black"></textarea>
+          </label>
+          <label class="flex flex-col gap-1.5 sm:col-span-2">
+            <span class="text-xs font-medium uppercase tracking-wider text-light-on-surface-variant">Bullet Highlights (one per line)</span>
+            <textarea id="prod-highlights" rows="3" placeholder="240 GSM organic cotton&#10;Thick ribbed collar"
+              class="rounded-sm border-light-outline-variant text-sm px-3.5 py-2.5 focus:border-black focus:ring-black"></textarea>
+          </label>
+        </div>
+
+        <!-- Images uploader -->
+        <div class="border-t border-light-outline-variant pt-4 flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium uppercase tracking-wider text-light-on-surface-variant">Product Photos (first is cover)</span>
+            <label class="cursor-pointer inline-flex items-center gap-1.5 bg-light-surface-container hover:bg-black hover:text-white px-4 py-2 rounded-full text-xs font-medium transition-colors">
+              <span class="material-symbols-outlined text-[15px]">upload</span> Upload Photos
+              <input id="prod-image-upload" type="file" accept="image/*" multiple class="hidden">
+            </label>
+          </div>
+          <div id="prod-images-grid" class="grid grid-cols-4 sm:grid-cols-5 gap-3"></div>
+          <div class="flex gap-2">
+            <input id="prod-image-url-add" type="text" placeholder="Or paste an image URL and click Add"
+              class="flex-1 rounded-sm border-light-outline-variant font-mono text-xs px-3 py-2 focus:border-black focus:ring-black">
+            <button type="button" id="prod-image-url-btn" class="px-4 py-2 rounded-full border border-light-outline-variant text-xs font-medium hover:border-black">Add URL</button>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-3 border-t border-light-outline-variant pt-4 mt-1">
+          <button type="button" id="product-cancel-btn" class="px-5 py-2.5 rounded-full border border-light-outline-variant text-sm font-medium hover:border-black">Cancel</button>
+          <button type="submit" id="product-save-btn" class="bg-black text-white px-7 py-2.5 rounded-full text-sm font-medium hover:bg-light-primary-container transition-colors">Save T-Shirt</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/js/config.js"></script>
+  <script src="/js/site.js"></script>
+  <script>
+    (function () {
+      const { formatInr, escapeHtml, showToast, apiUrl } = window.CHIRA;
+      const TOKEN_KEY = 'chira_admin_token';
+
+      let activeTab = 'orders';
+      let cachedCategories = [];
+      let cachedProducts = [];
+      let modalImages = [];
+
+      const loginPanel = document.getElementById('login-panel');
+      const studioPanel = document.getElementById('studio-panel');
+      const adminTabs = document.getElementById('admin-tabs');
+      const loginError = document.getElementById('login-error');
+      const refreshBtn = document.getElementById('refresh-btn');
+      const logoutBtn = document.getElementById('logout-btn');
+
+      function getToken() {
+        return sessionStorage.getItem(TOKEN_KEY) || '';
+      }
+
+      async function apiFetch(url, options = {}) {
+        const headers = { ...(options.headers || {}), Authorization: `Bearer ${getToken()}` };
+        const res = await fetch(apiUrl(url), { ...options, headers });
+        if (res.status === 401) {
+          sessionStorage.removeItem(TOKEN_KEY);
+          showLogin('Invalid admin password.');
+          throw new Error('Unauthorized');
+        }
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+        return data;
+      }
+
+      async function uploadImage(file, folder) {
+        const fd = new FormData();
+        fd.append('file', file);
+        fd.append('folder', folder);
+        return apiFetch('/api/admin/upload', { method: 'POST', body: fd });
+      }
+
+      function showLogin(errMsg = '') {
+        loginPanel.classList.remove('hidden');
+        studioPanel.classList.add('hidden');
+        adminTabs.classList.add('hidden');
+        refreshBtn.classList.add('hidden');
+        logoutBtn.classList.add('hidden');
+        if (errMsg) {
+          loginError.textContent = errMsg;
+          loginError.classList.remove('hidden');
+        } else {
+          loginError.classList.add('hidden');
+        }
+      }
+
+      function showStudio() {
+        loginPanel.classList.add('hidden');
+        studioPanel.classList.remove('hidden');
+        adminTabs.classList.remove('hidden');
+        refreshBtn.classList.remove('hidden');
+        logoutBtn.classList.remove('hidden');
+      }
+
+      function switchTab(tab) {
+        activeTab = tab;
+        document.querySelectorAll('.admin-tab').forEach((btn) => {
+          const isActive = btn.getAttribute('data-tab') === tab;
+          btn.classList.toggle('border-black', isActive);
+          btn.classList.toggle('text-black', isActive);
+          btn.classList.toggle('border-transparent', !isActive);
+          btn.classList.toggle('text-light-secondary', !isActive);
+        });
+        document.querySelectorAll('[data-panel]').forEach((panel) => {
+          const show = panel.getAttribute('data-panel') === tab;
+          panel.classList.toggle('hidden', !show);
+          panel.classList.toggle('flex', show);
+        });
+        loadActiveTab();
+      }
+
+      async function loadActiveTab() {
+        try {
+          if (activeTab === 'orders') await loadOrders();
+          if (activeTab === 'products') await loadProducts();
+          if (activeTab === 'categories') await loadCategories();
+          if (activeTab === 'site') await loadSiteSettings();
+        } catch (err) {
+          if (err.message !== 'Unauthorized') showToast(err.message);
+        }
+      }
+
+      // ---------------- ORDERS ----------------
+      async function loadOrders() {
+        const list = document.getElementById('orders-list');
+        const data = await apiFetch('/api/admin/orders');
+        showStudio();
+        document.getElementById('db-mode-badge').textContent =
+          `Firestore: chira-clothing · Storage: ${data.storageBucket || 'chira-clothing.firebasestorage.app'}`;
+
+        const orders = data.orders || [];
+        if (orders.length === 0) {
+          list.innerHTML = `<div class="bg-white border border-light-outline-variant rounded-lg p-10 text-center text-sm text-light-on-surface-variant">No orders yet. Paid orders will appear here automatically.</div>`;
+          return;
+        }
+
+        list.innerHTML = orders
+          .map((o) => {
+            const statusClass =
+              o.status === 'shipped'
+                ? 'bg-light-surface-container text-black border-black'
+                : o.status === 'paid'
+                ? 'bg-black text-white border-black'
+                : 'bg-white text-light-secondary border-light-outline-variant';
+            const c = o.customer || {};
+            const itemsSummary = (o.items || []).map((i) => `${escapeHtml(i.name)} × ${i.qty}`).join(', ');
+            const dateStr = o.createdAt ? new Date(o.createdAt).toLocaleString('en-IN') : '';
+            return `
+              <article class="bg-white border border-light-outline-variant rounded-lg p-6 flex flex-col gap-4">
+                <div class="flex flex-wrap items-start justify-between gap-3 border-b border-light-outline-variant/70 pb-4">
+                  <div>
+                    <div class="flex items-center gap-2.5">
+                      <span class="font-mono text-base font-semibold">${escapeHtml(o.orderNumber)}</span>
+                      <span class="px-2.5 py-0.5 rounded-full border font-mono text-[10px] uppercase tracking-wider ${statusClass}">${escapeHtml(o.status)}</span>
+                    </div>
+                    <p class="font-mono text-xs text-light-on-surface-variant mt-1">${escapeHtml(dateStr)} · ${escapeHtml(o.razorpayPaymentId || o.paymentMode || '')}</p>
+                  </div>
+                  <div class="text-right">
+                    <span class="font-mono text-lg font-semibold tabular-nums">${formatInr(o.totalInr)}</span>
+                    <p class="text-xs text-light-on-surface-variant">${itemsSummary}</p>
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
+                  <div class="md:col-span-6 text-sm leading-relaxed">
+                    <p class="font-semibold">${escapeHtml(c.name)} <span class="font-normal text-light-on-surface-variant">· ${escapeHtml(c.phone)}</span></p>
+                    <p class="text-light-on-surface-variant text-xs">${escapeHtml(c.email)}</p>
+                    <p class="text-light-on-surface-variant text-xs mt-1">${escapeHtml(c.address)}, ${escapeHtml(c.city)}, ${escapeHtml(c.state)} – ${escapeHtml(c.pincode)}</p>
+                  </div>
+                  <form data-ship-form="${escapeHtml(o.id)}" class="md:col-span-6 flex flex-col sm:flex-row gap-2.5">
+                    <input name="courierName" type="text" value="${escapeHtml(o.courierName || 'Shiprocket')}" placeholder="Courier"
+                      class="sm:w-36 rounded-sm border-light-outline-variant text-xs px-3 py-2 focus:border-black focus:ring-black">
+                    <input name="trackingNumber" type="text" value="${escapeHtml(o.trackingNumber || '')}" required placeholder="Tracking ID"
+                      class="flex-1 rounded-sm border-light-outline-variant font-mono text-xs px-3 py-2 focus:border-black focus:ring-black">
+                    <button type="submit" class="inline-flex items-center justify-center bg-black text-white px-4 py-2 rounded-full text-xs font-medium hover:bg-light-primary-container transition-colors shrink-0">
+                      ${o.status === 'shipped' ? 'Update Tracking' : 'Ship & Email'}
+                    </button>
+                  </form>
+                </div>
+              </article>`;
+          })
+          .join('');
+
+        list.querySelectorAll('[data-ship-form]').forEach((form) => {
+          form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const fd = new FormData(form);
+            try {
+              const res = await apiFetch(`/api/admin/orders/${encodeURIComponent(form.getAttribute('data-ship-form'))}/ship`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  courierName: String(fd.get('courierName') || 'Shiprocket').trim(),
+                  trackingNumber: String(fd.get('trackingNumber') || '').trim(),
+                }),
+              });
+              showToast(res.emailSent ? 'Tracking saved & shipping email sent!' : 'Tracking saved (configure SMTP for live email).');
+              await loadOrders();
+            } catch (err) {
+              showToast(err.message);
+            }
+          });
+        });
+      }
+
+      // ---------------- CATEGORIES ----------------
+      async function loadCategories() {
+        const data = await apiFetch('/api/admin/categories');
+        cachedCategories = data.categories || [];
+        const list = document.getElementById('categories-list');
+        if (cachedCategories.length === 0) {
+          list.innerHTML = `<div class="p-8 text-center text-sm text-light-on-surface-variant">No categories yet. Add one above.</div>`;
+          return;
+        }
+        list.innerHTML = cachedCategories
+          .map(
+            (c) => `
+          <div class="p-4 sm:px-6 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-4">
+              <span class="font-mono text-xs text-light-secondary w-6">#${escapeHtml(c.sortOrder)}</span>
+              <div>
+                <p class="text-sm font-semibold">${escapeHtml(c.name)} ${c.active === false ? '<span class="ml-2 px-2 py-0.5 rounded-full bg-light-surface-container text-[10px] font-mono uppercase">Hidden</span>' : ''}</p>
+                <p class="text-xs text-light-on-surface-variant">${escapeHtml(c.subtitle || c.slug)}</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" data-cat-toggle="${escapeHtml(c.id)}" data-active="${c.active !== false}"
+                class="px-3.5 py-1.5 rounded-full border border-light-outline-variant text-xs font-medium hover:border-black">
+                ${c.active !== false ? 'Hide' : 'Show'}
+              </button>
+              <button type="button" data-cat-edit="${escapeHtml(c.id)}"
+                class="px-3.5 py-1.5 rounded-full border border-light-outline-variant text-xs font-medium hover:border-black">Edit</button>
+              <button type="button" data-cat-delete="${escapeHtml(c.id)}"
+                class="px-3 py-1.5 rounded-full text-xs text-light-error hover:bg-light-error-container">Delete</button>
+            </div>
+          </div>`
+          )
+          .join('');
+
+        list.querySelectorAll('[data-cat-toggle]').forEach((btn) =>
+          btn.addEventListener('click', async () => {
+            const id = btn.getAttribute('data-cat-toggle');
+            const isCurrentlyActive = btn.getAttribute('data-active') === 'true';
+            await apiFetch(`/api/admin/categories/${encodeURIComponent(id)}`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ active: !isCurrentlyActive }),
+            });
+            showToast(isCurrentlyActive ? 'Category hidden' : 'Category visible');
+            await loadCategories();
+          })
+        );
+        list.querySelectorAll('[data-cat-edit]').forEach((btn) =>
+          btn.addEventListener('click', () => {
+            const c = cachedCategories.find((x) => x.id === btn.getAttribute('data-cat-edit'));
+            if (!c) return;
+            document.getElementById('cat-id').value = c.id;
+            document.getElementById('cat-name').value = c.name;
+            document.getElementById('cat-subtitle').value = c.subtitle || '';
+            document.getElementById('cat-order').value = c.sortOrder || 1;
+            document.getElementById('cat-submit-btn').textContent = 'Update';
+            document.getElementById('cat-cancel-btn').classList.remove('hidden');
+          })
+        );
+        list.querySelectorAll('[data-cat-delete]').forEach((btn) =>
+          btn.addEventListener('click', async () => {
+            const id = btn.getAttribute('data-cat-delete');
+            if (!confirm('Delete this category?')) return;
+            await apiFetch(`/api/admin/categories/${encodeURIComponent(id)}`, { method: 'DELETE' });
+            showToast('Category deleted');
+            await loadCategories();
+          })
+        );
+      }
+
+      function resetCategoryForm() {
+        document.getElementById('cat-id').value = '';
+        document.getElementById('category-form').reset();
+        document.getElementById('cat-order').value = String(cachedCategories.length + 1);
+        document.getElementById('cat-submit-btn').textContent = 'Save Category';
+        document.getElementById('cat-cancel-btn').classList.add('hidden');
+      }
+
+      document.getElementById('cat-cancel-btn').addEventListener('click', resetCategoryForm);
+      document.getElementById('category-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const id = document.getElementById('cat-id').value;
+        const payload = {
+          name: document.getElementById('cat-name').value.trim(),
+          subtitle: document.getElementById('cat-subtitle').value.trim(),
+          sortOrder: Number(document.getElementById('cat-order').value) || 99,
+        };
+        try {
+          if (id) {
+            await apiFetch(`/api/admin/categories/${encodeURIComponent(id)}`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload),
+            });
+            showToast('Category updated');
+          } else {
+            await apiFetch('/api/admin/categories', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload),
+            });
+            showToast('Category added');
+          }
+          resetCategoryForm();
+          await loadCategories();
+        } catch (err) {
+          showToast(err.message);
+        }
+      });
+
+      // ---------------- PRODUCTS (T-SHIRTS) ----------------
+      async function loadProducts() {
+        const [pData, cData] = await Promise.all([
+          apiFetch('/api/admin/products'),
+          apiFetch('/api/admin/categories'),
+        ]);
+        cachedProducts = pData.products || [];
+        cachedCategories = cData.categories || [];
+        const list = document.getElementById('products-list');
+
+        if (cachedProducts.length === 0) {
+          list.innerHTML = `<div class="col-span-full bg-white border border-light-outline-variant rounded-lg p-10 text-center text-sm text-light-on-surface-variant">No t-shirts yet. Click <strong>Add T-Shirt</strong> to create your first product.</div>`;
+          return;
+        }
+
+        list.innerHTML = cachedProducts
+          .map(
+            (p) => `
+          <article class="bg-white border border-light-outline-variant rounded-lg overflow-hidden flex flex-col">
+            <div class="aspect-[4/3] bg-light-surface-container-low relative overflow-hidden">
+              <img src="${escapeHtml((p.images && p.images[0]) || '/assets/hero-black-tee.jpg')}" alt="${escapeHtml(p.name)}" class="w-full h-full object-cover object-top ${p.active === false ? 'opacity-45 grayscale' : ''}">
+              <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full font-mono text-[10px] uppercase tracking-wider ${p.active === false ? 'bg-white text-black border border-black' : 'bg-black text-white'}">
+                ${p.active === false ? 'Hidden' : 'Available'}
+              </span>
+            </div>
+            <div class="p-4 flex-1 flex flex-col justify-between gap-4">
+              <div>
+                <div class="flex items-baseline justify-between gap-2">
+                  <span class="font-mono text-[11px] uppercase text-light-secondary">${escapeHtml(p.category || p.gsm || '')}</span>
+                  <span class="font-mono text-sm font-semibold tabular-nums">${formatInr(p.priceInr)}</span>
+                </div>
+                <h3 class="text-base font-semibold mt-0.5">${escapeHtml(p.name)}</h3>
+                <p class="text-xs text-light-on-surface-variant mt-0.5">${escapeHtml(p.sku || '')}</p>
+              </div>
+              <div class="flex items-center gap-2 pt-3 border-t border-light-outline-variant/60">
+                <button type="button" data-prod-edit="${escapeHtml(p.id)}"
+                  class="flex-1 bg-black text-white px-4 py-2 rounded-full text-xs font-medium hover:bg-light-primary-container transition-colors">Edit</button>
+                <button type="button" data-prod-toggle="${escapeHtml(p.id)}" data-active="${p.active !== false}"
+                  class="px-3.5 py-2 rounded-full border border-light-outline-variant text-xs font-medium hover:border-black">
+                  ${p.active !== false ? 'Hide' : 'Show'}
+                </button>
+                <button type="button" data-prod-delete="${escapeHtml(p.id)}"
+                  class="px-2.5 py-2 rounded-full text-xs text-light-error hover:bg-light-error-container" aria-label="Delete">
+                  <span class="material-symbols-outlined text-[16px]">delete</span>
+                </button>
+              </div>
+            </div>
+          </article>`
+          )
+          .join('');
+
+        list.querySelectorAll('[data-prod-edit]').forEach((btn) =>
+          btn.addEventListener('click', () => {
+            const p = cachedProducts.find((x) => x.id === btn.getAttribute('data-prod-edit'));
+            if (p) openProductModal(p);
+          })
+        );
+        list.querySelectorAll('[data-prod-toggle]').forEach((btn) =>
+          btn.addEventListener('click', async () => {
+            const id = btn.getAttribute('data-prod-toggle');
+            const isActive = btn.getAttribute('data-active') === 'true';
+            await apiFetch(`/api/admin/products/${encodeURIComponent(id)}`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ active: !isActive }),
+            });
+            showToast(isActive ? 'T-shirt hidden from site' : 'T-shirt is now live');
+            await loadProducts();
+          })
+        );
+        list.querySelectorAll('[data-prod-delete]').forEach((btn) =>
+          btn.addEventListener('click', async () => {
+            const id = btn.getAttribute('data-prod-delete');
+            if (!confirm('Permanently delete this t-shirt?')) return;
+            await apiFetch(`/api/admin/products/${encodeURIComponent(id)}`, { method: 'DELETE' });
+            showToast('T-shirt deleted');
+            await loadProducts();
+          })
+        );
+      }
+
+      function renderModalImages() {
+        const grid = document.getElementById('prod-images-grid');
+        if (modalImages.length === 0) {
+          grid.innerHTML = `<p class="col-span-full text-xs text-light-on-surface-variant py-2">No photos added yet.</p>`;
+          return;
+        }
+        grid.innerHTML = modalImages
+          .map(
+            (url, idx) => `
+          <div class="relative aspect-[3/4] bg-light-surface-container-low rounded-sm overflow-hidden border ${idx === 0 ? 'border-black' : 'border-light-outline-variant'}">
+            <img src="${escapeHtml(url)}" alt="Photo ${idx + 1}" class="w-full h-full object-cover">
+            <button type="button" data-img-remove="${idx}" aria-label="Remove photo"
+              class="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/80 text-white flex items-center justify-center text-xs hover:bg-black">×</button>
+            ${idx === 0 ? '<span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-black/80 text-white text-[9px] font-mono">COVER</span>' : ''}
+          </div>`
+          )
+          .join('');
+        grid.querySelectorAll('[data-img-remove]').forEach((btn) =>
+          btn.addEventListener('click', () => {
+            modalImages.splice(Number(btn.getAttribute('data-img-remove')), 1);
+            renderModalImages();
+          })
+        );
+      }
+
+      function populateCategoryDropdown(selectedId = '', selectedName = '') {
+        const select = document.getElementById('prod-category');
+        const options = cachedCategories
+          .map((c) => `<option value="${escapeHtml(c.id)}" data-name="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`)
+          .join('');
+        select.innerHTML = `<option value="">— None —</option>${options}`;
+        if (selectedId) {
+          select.value = selectedId;
+        } else if (selectedName) {
+          const match = cachedCategories.find((c) => c.name.toLowerCase() === selectedName.toLowerCase());
+          if (match) select.value = match.id;
+        }
+      }
+
+      function openProductModal(product = null) {
+        document.getElementById('product-modal-title').textContent = product ? 'Edit T-Shirt' : 'Add T-Shirt';
+        document.getElementById('prod-id').value = product ? product.id : '';
+        document.getElementById('prod-name').value = product ? product.name : '';
+        document.getElementById('prod-subtitle').value = product ? product.subtitle || '' : '';
+        document.getElementById('prod-price').value = product ? product.priceInr : '';
+        document.getElementById('prod-sku').value = product ? product.sku || '' : '';
+        document.getElementById('prod-gsm').value = product ? product.gsm || '240 GSM' : '240 GSM';
+        document.getElementById('prod-fit').value = product ? product.fit || 'Boxy Relaxed' : 'Boxy Relaxed';
+        document.getElementById('prod-neckline').value = product ? product.neckline || '1.2" Ribbed Crew' : '1.2" Ribbed Crew';
+        document.getElementById('prod-care').value = product ? product.care || 'Machine wash cold, hang dry' : 'Machine wash cold, hang dry';
+        document.getElementById('prod-order').value = product ? product.sortOrder || 1 : cachedProducts.length + 1;
+        document.getElementById('prod-active').checked = product ? product.active !== false : true;
+        document.getElementById('prod-description').value = product ? product.description || '' : '';
+        document.getElementById('prod-highlights').value = product && Array.isArray(product.highlights) ? product.highlights.join('\n') : '';
+        populateCategoryDropdown(product?.categoryId || '', product?.category || '');
+        modalImages = product && Array.isArray(product.images) ? [...product.images] : [];
+        renderModalImages();
+        document.getElementById('product-modal').classList.remove('hidden');
+      }
+
+      function closeProductModal() {
+        document.getElementById('product-modal').classList.add('hidden');
+      }
+
+      document.getElementById('new-product-btn').addEventListener('click', () => openProductModal(null));
+      document.getElementById('product-modal-close').addEventListener('click', closeProductModal);
+      document.getElementById('product-cancel-btn').addEventListener('click', closeProductModal);
+
+      document.getElementById('prod-image-upload').addEventListener('change', async (e) => {
+        const files = Array.from(e.target.files || []);
+        if (!files.length) return;
+        showToast(`Uploading ${files.length} photo(s) to Firebase Storage…`);
+        try {
+          for (const file of files) {
+            const uploaded = await uploadImage(file, 'products');
+            modalImages.push(uploaded.url);
+          }
+          renderModalImages();
+          showToast('Photos uploaded!');
+        } catch (err) {
+          showToast(err.message);
+        } finally {
+          e.target.value = '';
+        }
+      });
+
+      document.getElementById('prod-image-url-btn').addEventListener('click', () => {
+        const input = document.getElementById('prod-image-url-add');
+        const url = input.value.trim();
+        if (!url) return;
+        modalImages.push(url);
+        input.value = '';
+        renderModalImages();
+      });
+
+      document.getElementById('product-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const id = document.getElementById('prod-id').value;
+        const catSelect = document.getElementById('prod-category');
+        const selectedOption = catSelect.options[catSelect.selectedIndex];
+        const payload = {
+          name: document.getElementById('prod-name').value.trim(),
+          subtitle: document.getElementById('prod-subtitle').value.trim(),
+          categoryId: catSelect.value,
+          category: selectedOption && catSelect.value ? selectedOption.getAttribute('data-name') : '',
+          priceInr: Number(document.getElementById('prod-price').value),
+          sku: document.getElementById('prod-sku').value.trim(),
+          gsm: document.getElementById('prod-gsm').value.trim(),
+          fit: document.getElementById('prod-fit').value.trim(),
+          neckline: document.getElementById('prod-neckline').value.trim(),
+          care: document.getElementById('prod-care').value.trim(),
+          sortOrder: Number(document.getElementById('prod-order').value) || 99,
+          active: document.getElementById('prod-active').checked,
+          description: document.getElementById('prod-description').value.trim(),
+          highlights: document.getElementById('prod-highlights').value.split('\n').map((s) => s.trim()).filter(Boolean),
+          images: modalImages,
+        };
+        try {
+          if (id) {
+            await apiFetch(`/api/admin/products/${encodeURIComponent(id)}`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload),
+            });
+            showToast('T-shirt updated!');
+          } else {
+            await apiFetch('/api/admin/products', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload),
+            });
+            showToast('T-shirt created!');
+          }
+          closeProductModal();
+          await loadProducts();
+        } catch (err) {
+          showToast(err.message);
+        }
+      });
+
+      // ---------------- SITE IMAGES & CONTACT ----------------
+      const IMAGE_KEYS = ['heroPrimaryImage', 'heroSecondaryImage', 'craftImage', 'customOrdersImage'];
+
+      async function loadSiteSettings() {
+        const { settings } = await apiFetch('/api/admin/site-settings');
+        for (const k of IMAGE_KEYS) {
+          const val = settings[k] || '';
+          document.getElementById(`input-${k}`).value = val;
+          document.getElementById(`preview-${k}`).src = val;
+        }
+        document.getElementById('input-heroTag').value = settings.heroTag || '';
+        document.getElementById('input-heroTitle').value = settings.heroTitle || '';
+        document.getElementById('input-heroSubtitle').value = settings.heroSubtitle || '';
+        document.getElementById('input-craftTitle').value = settings.craftTitle || '';
+        document.getElementById('input-craftDescription').value = settings.craftDescription || '';
+        document.getElementById('input-customTitle').value = settings.customTitle || '';
+        document.getElementById('input-customDescription').value = settings.customDescription || '';
+        const c = settings.contact || {};
+        document.getElementById('input-contactEmail').value = c.email || '';
+        document.getElementById('input-contactWhatsapp').value = c.whatsappNumber || '';
+        document.getElementById('input-contactPhone').value = c.phoneDisplay || '';
+        document.getElementById('input-contactStudio').value = c.studio || '';
+        document.getElementById('input-contactHours').value = c.hours || '';
+      }
+
+      IMAGE_KEYS.forEach((k) => {
+        document.getElementById(`input-${k}`).addEventListener('input', (e) => {
+          document.getElementById(`preview-${k}`).src = e.target.value.trim();
+        });
+      });
+
+      document.querySelectorAll('[data-site-upload]').forEach((input) => {
+        input.addEventListener('change', async (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const key = input.getAttribute('data-site-upload');
+          showToast('Uploading image to Firebase Storage…');
+          try {
+            const uploaded = await uploadImage(file, 'site');
+            document.getElementById(`input-${key}`).value = uploaded.url;
+            document.getElementById(`preview-${key}`).src = uploaded.url;
+            showToast('Image uploaded! Click Save All Changes to publish.');
+          } catch (err) {
+            showToast(err.message);
+          } finally {
+            e.target.value = '';
+          }
+        });
+      });
+
+      async function saveSiteSettings() {
+        const payload = {
+          heroPrimaryImage: document.getElementById('input-heroPrimaryImage').value.trim(),
+          heroSecondaryImage: document.getElementById('input-heroSecondaryImage').value.trim(),
+          craftImage: document.getElementById('input-craftImage').value.trim(),
+          customOrdersImage: document.getElementById('input-customOrdersImage').value.trim(),
+          heroTag: document.getElementById('input-heroTag').value.trim(),
+          heroTitle: document.getElementById('input-heroTitle').value.trim(),
+          heroSubtitle: document.getElementById('input-heroSubtitle').value.trim(),
+          craftTitle: document.getElementById('input-craftTitle').value.trim(),
+          craftDescription: document.getElementById('input-craftDescription').value.trim(),
+          customTitle: document.getElementById('input-customTitle').value.trim(),
+          customDescription: document.getElementById('input-customDescription').value.trim(),
+          contact: {
+            email: document.getElementById('input-contactEmail').value.trim(),
+            whatsappNumber: document.getElementById('input-contactWhatsapp').value.trim(),
+            phoneDisplay: document.getElementById('input-contactPhone').value.trim(),
+            studio: document.getElementById('input-contactStudio').value.trim(),
+            hours: document.getElementById('input-contactHours').value.trim(),
+          },
+        };
+        try {
+          await apiFetch('/api/admin/site-settings', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          showToast('Site images & contact saved live!');
+        } catch (err) {
+          showToast(err.message);
+        }
+      }
+
+      document.getElementById('site-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        saveSiteSettings();
+      });
+      document.getElementById('save-site-btn-top').addEventListener('click', saveSiteSettings);
+
+      // ---------------- Auth & Init ----------------
+      document.querySelectorAll('.admin-tab').forEach((btn) =>
+        btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab')))
+      );
+
+      document.getElementById('login-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        loginError.classList.add('hidden');
+        sessionStorage.setItem(TOKEN_KEY, document.getElementById('admin-password').value);
+        switchTab('orders');
+      });
+
+      refreshBtn.addEventListener('click', loadActiveTab);
+      logoutBtn.addEventListener('click', () => {
+        sessionStorage.removeItem(TOKEN_KEY);
+        showLogin();
+      });
+
+      if (window.CHIRA_STORE_URL) {
+        document.querySelectorAll('[data-store-link]').forEach((el) => { el.href = window.CHIRA_STORE_URL; });
+      }
+      if (getToken()) switchTab('orders');
+    })();
+  </script>
+</body>
+</html>

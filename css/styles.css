@@ -1,0 +1,35 @@
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: #FFFFFF;
+  color: #1C1B1B;
+  font-family: "Instrument Sans", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.material-symbols-outlined {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+}
+
+/* Cart & mobile drawers */
+.chira-backdrop {
+  transition: opacity 200ms ease-out;
+}
+.chira-drawer {
+  transition: transform 260ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Subtle stag logo blend on white header */
+.chira-logo-img {
+  mix-blend-mode: multiply;
+}
